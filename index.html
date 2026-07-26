@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Team Compatibility Assessment</title>
+<style>
+  :root{
+    --navy-950:#050c1a;
+    --navy-900:#0a1730;
+    --navy-800:#0f2142;
+    --navy-700:#16305c;
+    --gold:#d4af37;
+    --gold-light:#f2d675;
+    --white:#ffffff;
+    --text-muted:#a9b8d6;
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{
+    margin:0;
+    padding:0;
+    min-height:100%;
+    background:
+      radial-gradient(circle at 50% 0%, var(--navy-800) 0%, var(--navy-950) 65%),
+      linear-gradient(180deg, var(--navy-900), var(--navy-950));
+    color:var(--white);
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    overflow-x:hidden;
+  }
+
+  .page{
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    padding:32px 16px 56px;
+    text-align:center;
+  }
+
+  .title{
+    font-size:clamp(1.8rem, 4.5vw, 3rem);
+    font-weight:700;
+    letter-spacing:0.5px;
+    margin:0 0 8px;
+    background:linear-gradient(90deg, var(--white), var(--gold-light));
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+    animation:fadeInDown 0.8s ease-out both;
+  }
+
+  .subtitle{
+    font-size:clamp(0.95rem, 2vw, 1.15rem);
+    color:var(--text-muted);
+    margin:0 0 36px;
+    font-weight:400;
+    animation:fadeInDown 0.8s ease-out 0.1s both;
+  }
+
+  @keyframes fadeInDown{
+    from{ opacity:0; transform:translateY(-16px); }
+    to{ opacity:1; transform:translateY(0); }
+  }
+
+  .wheel-wrap{
+    position:relative;
+    width:min(90vw, 520px);
+    aspect-ratio:1/1;
+    margin-bottom:40px;
+    animation:fadeIn 1s ease-out 0.2s both;
+  }
+
+  @keyframes fadeIn{
+    from{ opacity:0; transform:scale(0.94); }
+    to{ opacity:1; transform:scale(1); }
+  }
+
+  .wheel-shadow{
+    position:absolute;
+    inset:0;
+    border-radius:50%;
+    box-shadow:
+      0 0 0 10px var(--navy-800),
+      0 0 0 12px rgba(212,175,55,0.5),
+      0 25px 60px rgba(0,0,0,0.55),
+      inset 0 0 40px rgba(0,0,0,0.35);
+    pointer-events:none;
+  }
+
+  #wheelCanvas{
+    position:relative;
+    width:100%;
+    height:100%;
+    border-radius:50%;
+    display:block;
+    will-change:transform;
+  }
+
+  .pointer{
+    position:absolute;
+    top:-14px;
+    left:50%;
+    transform:translateX(-50%);
+    width:0;
+    height:0;
+    border-left:20px solid transparent;
+    border-right:20px solid transparent;
+    border-top:34px solid var(--gold);
+    filter:drop-shadow(0 4px 6px rgba(0,0,0,0.5));
+    z-index:5;
+  }
+  .pointer::after{
+    content:"";
+    position:absolute;
+    top:-34px;
+    left:-14px;
+    width:28px;
+    height:28px;
+    border-radius:50%;
+    background:var(--navy-800);
+    border:3px solid var(--gold);
+  }
+
+  .spin-btn{
+    appearance:none;
+    border:none;
+    outline:none;
+    cursor:pointer;
+    padding:18px 64px;
+    font-size:1.4rem;
+    font-weight:700;
+    letter-spacing:2px;
+    color:var(--navy-950);
+    background:linear-gradient(135deg, var(--gold-light), var(--gold));
+    border-radius:999px;
+    box-shadow:0 10px 25px rgba(212,175,55,0.35), 0 2px 0 rgba(0,0,0,0.2) inset;
+    transition:transform 0.15s ease, box-shadow 0.15s ease, filter 0.2s ease;
+  }
+  .spin-btn:hover:not(:disabled){
+    transform:translateY(-2px);
+    box-shadow:0 14px 30px rgba(212,175,55,0.45);
+  }
+  .spin-btn:active:not(:disabled){
+    transform:translateY(1px);
+  }
+  .spin-btn:disabled{
+    cursor:not-allowed;
+    filter:grayscale(0.5) brightness(0.75);
+    box-shadow:none;
+  }
+
+  .result-label{
+    margin-top:26px;
+    min-height:1.6em;
+    font-size:1.2rem;
+    color:var(--gold-light);
+    font-weight:600;
+    letter-spacing:0.5px;
+    opacity:0;
+    transform:translateY(8px);
+    transition:opacity 0.5s ease, transform 0.5s ease;
+  }
+  .result-label.show{
+    opacity:1;
+    transform:translateY(0);
+  }
+
+  /* Overlay */
+  .overlay{
+    position:fixed;
+    inset:0;
+    background:rgba(3,8,20,0.82);
+    backdrop-filter:blur(4px);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:50;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity 0.4s ease;
+  }
+  .overlay.visible{
+    opacity:1;
+    pointer-events:auto;
+  }
+
+  #confettiCanvas{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+  }
+
+  .overlay-content{
+    position:relative;
+    z-index:2;
+    text-align:center;
+    padding:48px 40px;
+    border-radius:20px;
+    background:linear-gradient(160deg, var(--navy-800), var(--navy-900));
+    border:1px solid rgba(212,175,55,0.4);
+    box-shadow:0 30px 80px rgba(0,0,0,0.6);
+    transform:scale(0.8);
+    opacity:0;
+    transition:transform 0.5s cubic-bezier(0.34,1.56,0.64,1), opacity 0.4s ease;
+    max-width:90vw;
+  }
+  .overlay.visible .overlay-content{
+    transform:scale(1);
+    opacity:1;
+  }
+
+  .overlay-title{
+    font-size:1.1rem;
+    text-transform:uppercase;
+    letter-spacing:3px;
+    color:var(--text-muted);
+    margin-bottom:14px;
+  }
+
+  .overlay-result{
+    font-size:clamp(2rem, 6vw, 3.2rem);
+    font-weight:800;
+    background:linear-gradient(90deg, var(--gold-light), var(--white));
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+    margin-bottom:30px;
+  }
+
+  .close-btn{
+    appearance:none;
+    border:1px solid rgba(255,255,255,0.3);
+    outline:none;
+    background:transparent;
+    color:var(--white);
+    padding:12px 32px;
+    border-radius:999px;
+    font-size:1rem;
+    font-weight:600;
+    cursor:pointer;
+    transition:background 0.2s ease, transform 0.15s ease;
+  }
+  .close-btn:hover{
+    background:rgba(255,255,255,0.1);
+    transform:translateY(-1px);
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <h1 class="title">Team Compatibility Assessment</h1>
+  <p class="subtitle">Spin the wheel to select your partner.</p>
+
+  <div class="wheel-wrap">
+    <div class="wheel-shadow"></div>
+    <div class="pointer"></div>
+    <canvas id="wheelCanvas"></canvas>
+  </div>
+
+  <button id="spinBtn" class="spin-btn">SPIN</button>
+  <div id="resultLabel" class="result-label"></div>
+</div>
+
+<div class="overlay" id="overlay">
+  <canvas id="confettiCanvas"></canvas>
+  <div class="overlay-content">
+    <div class="overlay-title" id="overlayTitle">Partner Selected</div>
+    <div class="overlay-result" id="overlayResult"></div>
+    <button class="close-btn" id="closeBtn">Sluiten</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============================================================
+     CONFIGURATIE — pas hier eenvoudig de namen en winnaar aan.
+     ============================================================ */
+  const OPTIONS = [
+    "Suus", "Ward", "Daan", "Yannick", "Dannie",
+    "Pleun", "Jord", "Sjuul", "Thom", "Rik",
+    "Julia", "Jari", "Aniek", "Tobias", "Elia"
+  ];
+  const WINNING_LABEL = "Jari";
+  const WINNING_INDEX = OPTIONS.indexOf(WINNING_LABEL);
+  const RESULT_TITLE = "Partner Selected";
+
+  const PALETTE = [
+    "#0B1F3A", "#C9A227", "#1F4E79", "#7A1F2B", "#2E6F95",
+    "#8C6D1F", "#14345C", "#5C4A72", "#0F5C5C", "#3B3B58",
+    "#2B5D34", "#6B4226", "#1B4965", "#9C6644", "#4A4A4A"
+  ];
+
+  const MIN_FULL_SPINS = 6;
+  const MAX_FULL_SPINS = 9;
+  const MAIN_SPIN_DURATION = 5200;
+  const BOUNCE_DURATION = 450;
+  const OVERSHOOT_DEG = 9;
+
+  /* ============================================================
+     Canvas / rad tekenen
+     ============================================================ */
+  const canvas = document.getElementById("wheelCanvas");
+  const ctx = canvas.getContext("2d");
+  const wheelWrap = document.querySelector(".wheel-wrap");
+
+  let size = 0;
+
+  function resizeCanvas(){
+    const rect = wheelWrap.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    size = rect.width;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawWheel();
+  }
+
+  function wrapLines(text, maxWidth, startFontSize){
+    let fontSize = startFontSize;
+    let lines;
+    while (fontSize > 11){
+      ctx.font = `600 ${fontSize}px Segoe UI, Arial, sans-serif`;
+      const words = text.split(" ");
+      lines = [];
+      let current = "";
+      for (const word of words){
+        const test = current ? current + " " + word : word;
+        if (ctx.measureText(test).width > maxWidth && current){
+          lines.push(current);
+          current = word;
+        } else {
+          current = test;
+        }
+      }
+      if (current) lines.push(current);
+      if (lines.length <= 3) break;
+      fontSize -= 1;
+    }
+    return { lines, fontSize };
+  }
+
+  function drawWheel(){
+    const n = OPTIONS.length;
+    const sectorAngle = (Math.PI * 2) / n;
+    const cx = size / 2;
+    const cy = size / 2;
+    const radius = size / 2 - 6;
+
+    ctx.clearRect(0, 0, size, size);
+
+    for (let i = 0; i < n; i++){
+      const start = -Math.PI / 2 + i * sectorAngle;
+      const end = start + sectorAngle;
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, radius, start, end);
+      ctx.closePath();
+      ctx.fillStyle = PALETTE[i % PALETTE.length];
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(255,255,255,0.15)";
+      ctx.stroke();
+
+      // Label
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(start + sectorAngle / 2);
+      ctx.translate(radius * 0.62, 0);
+      ctx.rotate(Math.PI / 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.shadowColor = "rgba(0,0,0,0.5)";
+      ctx.shadowBlur = 3;
+
+      const maxLabelWidth = Math.max(radius * 0.52, 40);
+      const { lines, fontSize } = wrapLines(OPTIONS[i], maxLabelWidth, Math.max(size * 0.032, 13));
+      ctx.font = `600 ${fontSize}px Segoe UI, Arial, sans-serif`;
+      const lineHeight = fontSize * 1.15;
+      const offsetStart = -((lines.length - 1) * lineHeight) / 2;
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, 0, offsetStart + idx * lineHeight);
+      });
+
+      ctx.restore();
+    }
+
+    // Center hub
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * 0.09, 0, Math.PI * 2);
+    ctx.fillStyle = "#0f2142";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#d4af37";
+    ctx.stroke();
+  }
+
+  // ResizeObserver garandeert een correcte eerste meting zodra het element
+  // daadwerkelijk een layout-box heeft (voorkomt een canvas van 0x0 wanneer
+  // dit script direct bij het parsen van de pagina uitvoert).
+  const wheelResizeObserver = new ResizeObserver(() => resizeCanvas());
+  wheelResizeObserver.observe(wheelWrap);
+
+  /* ============================================================
+     Spin-logica
+     ============================================================ */
+  const spinBtn = document.getElementById("spinBtn");
+  const resultLabel = document.getElementById("resultLabel");
+  const overlay = document.getElementById("overlay");
+  const overlayResult = document.getElementById("overlayResult");
+  const overlayTitle = document.getElementById("overlayTitle");
+  const closeBtn = document.getElementById("closeBtn");
+
+  overlayTitle.textContent = RESULT_TITLE;
+
+  let currentDeg = 0;
+  let spinning = false;
+
+  function normalizeDeg(d){
+    d = d % 360;
+    if (d < 0) d += 360;
+    return d;
+  }
+
+  function spin(){
+    if (spinning) return;
+    spinning = true;
+    spinBtn.disabled = true;
+    resultLabel.classList.remove("show");
+    resultLabel.textContent = "";
+
+    const sectorAngleDeg = 360 / OPTIONS.length;
+
+    // Hoek zodat het midden van de winnende sector exact onder de pijl (boven) uitkomt.
+    const targetMod = normalizeDeg(-(WINNING_INDEX * sectorAngleDeg + sectorAngleDeg / 2));
+
+    // Kleine, natuurlijke variatie binnen de sector zodat het niet elke keer
+    // mechanisch op precies hetzelfde punt stopt.
+    const jitter = (Math.random() - 0.5) * sectorAngleDeg * 0.55;
+    const finalMod = normalizeDeg(targetMod + jitter);
+
+    const extraSpins = MIN_FULL_SPINS + Math.floor(Math.random() * (MAX_FULL_SPINS - MIN_FULL_SPINS + 1));
+    const baseline = currentDeg - normalizeDeg(currentDeg);
+    let newDeg = baseline + extraSpins * 360 + finalMod;
+    while (newDeg <= currentDeg + 360 * MIN_FULL_SPINS * 0.5) newDeg += 360;
+
+    const overshootDeg = newDeg + OVERSHOOT_DEG;
+
+    canvas.style.transition = `transform ${MAIN_SPIN_DURATION}ms cubic-bezier(0.1, 0.82, 0.15, 1)`;
+    // Forceer een reflow tussen het zetten van de transition en de nieuwe transform,
+    // anders kan de browser beide wijzigingen samenvoegen en de animatie overslaan.
+    void canvas.offsetHeight;
+    canvas.style.transform = `rotate(${overshootDeg}deg)`;
+
+    let mainDone = false;
+    function startBounce(){
+      if (mainDone) return;
+      mainDone = true;
+      canvas.removeEventListener("transitionend", onMainEnd);
+      canvas.style.transition = `transform ${BOUNCE_DURATION}ms cubic-bezier(0.34, 1.56, 0.64, 1)`;
+      void canvas.offsetHeight;
+      canvas.style.transform = `rotate(${newDeg}deg)`;
+
+      let bounceDone = false;
+      function finishSpin(){
+        if (bounceDone) return;
+        bounceDone = true;
+        canvas.removeEventListener("transitionend", onBounceEnd);
+        currentDeg = newDeg;
+        spinning = false;
+        spinBtn.disabled = false;
+        showResult();
+      }
+      function onBounceEnd(e){
+        if (e.propertyName !== "transform") return;
+        finishSpin();
+      }
+      canvas.addEventListener("transitionend", onBounceEnd);
+      // Vangnet: als transitionend om wat voor reden dan ook niet vuurt
+      // (bv. tabblad tijdelijk op de achtergrond), rondt dit de spin alsnog af.
+      setTimeout(finishSpin, BOUNCE_DURATION + 300);
+    }
+    function onMainEnd(e){
+      if (e.propertyName !== "transform") return;
+      startBounce();
+    }
+    canvas.addEventListener("transitionend", onMainEnd);
+    setTimeout(startBounce, MAIN_SPIN_DURATION + 300);
+  }
+
+  function showResult(){
+    resultLabel.textContent = `Uitkomst: ${WINNING_LABEL}`;
+    resultLabel.classList.add("show");
+    overlayResult.textContent = WINNING_LABEL;
+    overlay.classList.add("visible");
+    startConfetti();
+  }
+
+  spinBtn.addEventListener("click", spin);
+  closeBtn.addEventListener("click", () => {
+    overlay.classList.remove("visible");
+    stopConfetti();
+  });
+
+  /* ============================================================
+     Confetti (canvas, geen externe library)
+     ============================================================ */
+  const confettiCanvas = document.getElementById("confettiCanvas");
+  const cctx = confettiCanvas.getContext("2d");
+  let confettiParticles = [];
+  let confettiRAF = null;
+  const CONFETTI_COLORS = ["#d4af37", "#f2d675", "#ffffff", "#7A1F2B", "#2E6F95"];
+
+  function resizeConfetti(){
+    confettiCanvas.width = window.innerWidth;
+    confettiCanvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resizeConfetti);
+  resizeConfetti();
+
+  function startConfetti(){
+    confettiParticles = [];
+    const count = 140;
+    for (let i = 0; i < count; i++){
+      confettiParticles.push({
+        x: Math.random() * confettiCanvas.width,
+        y: -20 - Math.random() * confettiCanvas.height * 0.5,
+        w: 6 + Math.random() * 6,
+        h: 8 + Math.random() * 10,
+        color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+        speed: 2 + Math.random() * 3,
+        drift: (Math.random() - 0.5) * 2,
+        rotation: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 0.2,
+        life: 0,
+        maxLife: 260 + Math.random() * 120
+      });
+    }
+    if (!confettiRAF) animateConfetti();
+  }
+
+  function animateConfetti(){
+    cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+    let alive = false;
+    for (const p of confettiParticles){
+      p.y += p.speed;
+      p.x += p.drift;
+      p.rotation += p.rotSpeed;
+      p.life++;
+      if (p.life < p.maxLife && p.y < confettiCanvas.height + 30){
+        alive = true;
+        cctx.save();
+        cctx.translate(p.x, p.y);
+        cctx.rotate(p.rotation);
+        cctx.fillStyle = p.color;
+        cctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        cctx.restore();
+      }
+    }
+    if (alive){
+      confettiRAF = requestAnimationFrame(animateConfetti);
+    } else {
+      confettiRAF = null;
+      cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+    }
+  }
+
+  function stopConfetti(){
+    if (confettiRAF){
+      cancelAnimationFrame(confettiRAF);
+      confettiRAF = null;
+    }
+    cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+  }
+
+})();
+</script>
+</body>
+</html>
